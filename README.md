@@ -1,0 +1,111 @@
+# Shopify Advanced Sections — Paid App Features, Free
+
+Advanced Online Store 2.0 sections that replace features stores usually
+pay monthly app subscriptions for. Copy a section into your theme, add it
+in the theme editor, edit everything with schema settings — no app, no
+monthly fee, no extra app scripts slowing the store.
+
+Every section here is:
+
+- **Responsive** — desktop and mobile layouts, tested breakpoints at 749px
+- **Editable** — schema settings and blocks, presets included
+- **Accessible** — keyboard support, aria labels, reduced-motion respect
+- **Dependency-free** — vanilla JavaScript, no jQuery, no external requests
+- **Cart-safe** — real Shopify Ajax Cart API (`/cart/add.js`, `/cart/change.js`, `/cart.js`)
+
+Screenshots below are from my test store, desktop and mobile.
+
+---
+
+## 1. Bundle builder — `sections/bundle-builder.liquid`
+
+![Bundle builder preview](docs/screenshots/bundle-builder.png)
+
+Customer ticks products, sees running total and saving, adds everything
+in **one** cart request. Minimum items, pre-selected items and accent
+colour are theme-editor settings. Create the actual discount as an
+automatic discount in Shopify admin.
+
+## 2. Cart drawer + upsell — `sections/cart-drawer-upsell.liquid`
+
+![Cart drawer preview](docs/screenshots/cart-drawer-upsell.png)
+
+Slide-in cart with free-shipping progress bar, quantity controls and
+one-click upsell products. State always re-reads from `/cart.js`, so it
+never drifts from the real cart. Open it with any
+`data-open-cart` button, close with overlay, ✕ or Escape.
+
+## 3. Mega menu — `sections/mega-menu.liquid`
+
+![Mega menu preview](docs/screenshots/mega-menu.png)
+
+Full-width dropdown columns from your existing menus, optional promo
+image, hover on desktop, tap accordion on mobile, Escape to close.
+
+## 4. Quick view modal — `sections/quick-view.liquid`
+
+![Quick view preview](docs/screenshots/quick-view.png)
+
+Add `data-quick-view="product-handle"` to any collection-card button.
+Product loads from `/products/{handle}.js`, variants selectable,
+sold-out variants disabled, add-to-cart without leaving the page.
+
+## 5. Shoppable video — `sections/shoppable-video.liquid`
+
+![Shoppable video preview](docs/screenshots/shoppable-video.png)
+
+UGC-style vertical video cards with tagged product chips. Videos play
+muted only while on screen and pause off-screen, so the page stays fast.
+Mobile becomes a swipeable snap row.
+
+## 6. Product personalization — `sections/product-personalization.liquid`
+
+![Personalization preview](docs/screenshots/product-personalization.png)
+
+Live text preview on the product image, font style choices, character
+limit — and the text is saved as a **line item property**, so it shows
+in cart, checkout and the order admin for fulfilment.
+
+## 7. Countdown + stock bar — `sections/countdown-stock-bar.liquid`
+
+![Countdown preview](docs/screenshots/countdown-stock-bar.png)
+
+Fixed-date or evergreen per-session timer, plus a stock bar reading
+real variant inventory. No fake numbers.
+
+## 8. Before / after slider — `sections/before-after-slider.liquid`
+
+![Before after preview](docs/screenshots/before-after-slider.png)
+
+Drag, touch and keyboard comparison slider. The accessible range input
+is the real control; clip-path reveals the after image.
+
+---
+
+## Install
+
+1. Copy the `.liquid` file(s) you want into your theme's `sections/` folder
+   (Online Store → Themes → Edit code), or upload via Shopify CLI / GitHub theme integration.
+2. In the theme editor, **Add section** and pick the section — every one
+   ships with a preset.
+3. Set products, menus, images, colours and text in the settings panel.
+4. Quick view: add `data-quick-view="{{ product.handle }}"` to a button
+   on your product card snippet.
+5. Cart drawer: add `data-open-cart` to your header cart button.
+6. Personalization: if the section sits outside the product form, set the
+   **Product form ID** setting to your theme's product form id.
+
+## Notes for developers
+
+- Schema JSON in every section is validated; settings use native types
+  (`product`, `link_list`, `image_picker`, `video`, `color`, `range`).
+- Styles are scoped with `section.id`, so multiple copies on one page
+  do not clash. Scripts guard against double-initialisation, which
+  matters when the theme editor re-renders sections.
+- Money is formatted from cents with the cart currency; server-rendered
+  prices use Shopify's `money` filter so Markets formatting stays right.
+I use these in client stores and keep improving them as I go. If you
+spot a bug or want a variation, open an issue.
+
+— Ali Hassan, Shopify & e-commerce developer since 2018.
+[LinkedIn](https://www.linkedin.com/in/ali-hassan-shopify-developer/)

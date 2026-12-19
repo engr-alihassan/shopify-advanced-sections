@@ -1,0 +1,113 @@
+{%- comment -%}
+  Mega menu — free alternative to paid menu apps.
+  Desktop: full-width dropdown columns with an optional promo image.
+  Mobile: the same markup becomes an accordion. Keyboard: button
+  toggles with aria-expanded, Escape closes.
+{%- endcomment -%}
+
+<nav class="mega-{{ section.id }}" aria-label="Main">
+  <button type="button" class="mega__toggle" data-mega-toggle aria-expanded="false" aria-controls="mega-panel-{{ section.id }}">
+    {{ section.settings.menu_label }}
+  </button>
+  <div class="mega__panel" id="mega-panel-{{ section.id }}" data-mega-panel>
+    <div class="mega__columns">
+      {%- for block in section.blocks -%}
+        <div class="mega__col" {{ block.shopify_attributes }}>
+          <h3>{{ block.settings.heading }}</h3>
+          {%- if block.settings.menu != blank -%}
+            <ul>
+              {%- for link in block.settings.menu.links -%}
+                <li><a href="{{ link.url }}">{{ link.title }}</a></li>
+              {%- endfor -%}
+            </ul>
+          {%- endif -%}
+        </div>
+      {%- endfor -%}
+      {%- if section.settings.promo_image != blank -%}
+        <a class="mega__promo" href="{{ section.settings.promo_link }}">
+          {{ section.settings.promo_image | image_url: width: 700 | image_tag: loading: 'lazy', alt: section.settings.promo_heading }}
+          <span>{{ section.settings.promo_heading }}</span>
+        </a>
+      {%- endif -%}
+    </div>
+  </div>
+</nav>
+
+<style>
+  .mega-{{ section.id }} { position: relative; }
+  .mega-{{ section.id }} .mega__toggle {
+    background: none; border: 0; font: inherit; font-weight: 600;
+    padding: 14px 16px; cursor: pointer;
+  }
+  .mega-{{ section.id }} .mega__panel {
+    display: none; position: absolute; left: 0; right: 0; top: 100%;
+    background: #fff; border-top: 1px solid #eee;
+    box-shadow: 0 24px 40px rgba(0,0,0,.10); z-index: 60;
+  }
+  .mega-{{ section.id }} .mega__panel[data-open] { display: block; }
+  .mega-{{ section.id }} .mega__columns {
+    max-width: 1200px; margin: 0 auto; padding: 28px 20px;
+    display: grid; gap: 28px;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+  .mega-{{ section.id }} ul { list-style: none; margin: 0; padding: 0; }
+  .mega-{{ section.id }} li a { display: block; padding: 6px 0; color: inherit; text-decoration: none; }
+  .mega-{{ section.id }} li a:hover { text-decoration: underline; }
+  .mega-{{ section.id }} .mega__promo img { width: 100%; height: auto; border-radius: 12px; }
+  .mega-{{ section.id }} .mega__promo span { display: block; margin-top: 10px; font-weight: 700; }
+  @media (max-width: 749px) {
+    .mega-{{ section.id }} .mega__panel { position: static; box-shadow: none; }
+    .mega-{{ section.id }} .mega__columns { grid-template-columns: 1fr; padding: 16px; }
+  }
+</style>
+
+<script>
+(function () {
+  var root = document.querySelector('.mega-{{ section.id }}');
+  if (!root || root.dataset.ready) return; root.dataset.ready = '1';
+  var btn = root.querySelector('[data-mega-toggle]');
+  var panel = root.querySelector('[data-mega-panel]');
+  function set(open) {
+    panel.toggleAttribute('data-open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  btn.addEventListener('click', function () {
+    set(btn.getAttribute('aria-expanded') !== 'true');
+  });
+  root.addEventListener('mouseenter', function () {
+    if (window.matchMedia('(min-width: 750px)').matches) set(true);
+  });
+  root.addEventListener('mouseleave', function () {
+    if (window.matchMedia('(min-width: 750px)').matches) set(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { set(false); btn.focus(); }
+  });
+  document.addEventListener('click', function (e) {
+    if (!root.contains(e.target)) set(false);
+  });
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Mega menu",
+  "settings": [
+    { "type": "text", "id": "menu_label", "label": "Menu label", "default": "Shop" },
+    { "type": "image_picker", "id": "promo_image", "label": "Promo image" },
+    { "type": "text", "id": "promo_heading", "label": "Promo heading", "default": "New arrivals" },
+    { "type": "url", "id": "promo_link", "label": "Promo link" }
+  ],
+  "blocks": [
+    {
+      "type": "column",
+      "name": "Menu column",
+      "settings": [
+        { "type": "text", "id": "heading", "label": "Heading", "default": "Category" },
+        { "type": "link_list", "id": "menu", "label": "Menu" }
+      ]
+    }
+  ],
+  "presets": [{ "name": "Mega menu", "blocks": [{ "type": "column" }, { "type": "column" }, { "type": "column" }] }]
+}
+{% endschema %}

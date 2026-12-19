@@ -1,0 +1,154 @@
+{%- comment -%}
+  Bundle builder — a free alternative to paid bundle apps.
+  Merchant picks products as blocks; customer ticks items, sees the
+  running total and saving, and adds everything in ONE cart request
+  (/cart/add.js with an items array). Discount itself is created in
+  Shopify admin (automatic discount), this section handles the UX.
+{%- endcomment -%}
+
+<section class="bundle-{{ section.id }}" data-bundle>
+  <h2>{{ section.settings.heading }}</h2>
+  {%- if section.settings.subheading != blank -%}<p>{{ section.settings.subheading }}</p>{%- endif -%}
+
+  <div class="bundle__grid">
+    {%- for block in section.blocks -%}
+      {%- assign item = block.settings.product -%}
+      {%- if item != blank -%}
+        {%- assign variant = item.selected_or_first_available_variant -%}
+        <label class="bundle__item" {{ block.shopify_attributes }}>
+          <input type="checkbox" data-bundle-item
+                 value="{{ variant.id }}"
+                 data-price="{{ variant.price }}"
+                 data-compare="{{ variant.compare_at_price | default: variant.price }}"
+                 {% if block.settings.preselected %}checked{% endif %}
+                 {% unless variant.available %}disabled{% endunless %}>
+          {{ item.featured_image | image_url: width: 400 | image_tag: loading: 'lazy', alt: item.title }}
+          <span class="bundle__title">{{ item.title }}</span>
+          <span class="bundle__price">
+            {{ variant.price | money }}
+            {%- if variant.compare_at_price > variant.price -%}
+              <s>{{ variant.compare_at_price | money }}</s>
+            {%- endif -%}
+          </span>
+          {%- unless variant.available -%}<span class="bundle__soldout">Sold out</span>{%- endunless -%}
+        </label>
+      {%- endif -%}
+    {%- endfor -%}
+  </div>
+
+  <div class="bundle__footer">
+    <div>
+      <strong data-bundle-total>{{ 0 | money }}</strong>
+      <span data-bundle-saving></span>
+    </div>
+    <button type="button" data-bundle-add disabled>{{ section.settings.button_text }}</button>
+    <p class="bundle__msg" data-bundle-msg role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<style>
+  .bundle-{{ section.id }} { max-width: 1100px; margin: 0 auto; padding: 32px 16px; }
+  .bundle-{{ section.id }} .bundle__grid {
+    display: grid; gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+  .bundle-{{ section.id }} .bundle__item {
+    border: 2px solid #e5e5e5; border-radius: 14px; padding: 14px;
+    display: flex; flex-direction: column; gap: 8px; cursor: pointer;
+  }
+  .bundle-{{ section.id }} .bundle__item:has(input:checked) { border-color: {{ section.settings.accent }}; }
+  .bundle-{{ section.id }} .bundle__item img { width: 100%; height: auto; border-radius: 10px; aspect-ratio: 1; object-fit: cover; }
+  .bundle-{{ section.id }} .bundle__price s { color: #888; margin-left: 6px; }
+  .bundle-{{ section.id }} .bundle__footer {
+    display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+    justify-content: space-between; margin-top: 24px;
+    position: sticky; bottom: 0; background: #fff; padding: 16px 0;
+  }
+  .bundle-{{ section.id }} [data-bundle-add] {
+    background: {{ section.settings.accent }}; color: #fff; border: 0;
+    padding: 14px 28px; border-radius: 10px; font-weight: 700; cursor: pointer;
+  }
+  .bundle-{{ section.id }} [data-bundle-add]:disabled { opacity: .45; cursor: not-allowed; }
+  @media (max-width: 749px) {
+    .bundle-{{ section.id }} .bundle__grid { grid-template-columns: repeat(2, 1fr); }
+    .bundle-{{ section.id }} [data-bundle-add] { width: 100%; }
+  }
+</style>
+
+<script>
+(function () {
+  var root = document.querySelector('.bundle-{{ section.id }}');
+  if (!root || root.dataset.ready) return; root.dataset.ready = '1';
+  var items = root.querySelectorAll('[data-bundle-item]');
+  var totalEl = root.querySelector('[data-bundle-total]');
+  var savingEl = root.querySelector('[data-bundle-saving]');
+  var addBtn = root.querySelector('[data-bundle-add]');
+  var msg = root.querySelector('[data-bundle-msg]');
+  var currency = {{ cart.currency.iso_code | json }};
+  var minItems = {{ section.settings.min_items }};
+
+  function money(cents) {
+    return (cents / 100).toLocaleString(undefined, { style: 'currency', currency: currency });
+  }
+  function selected() {
+    return Array.prototype.filter.call(items, function (i) { return i.checked && !i.disabled; });
+  }
+  function update() {
+    var chosen = selected(), total = 0, compare = 0;
+    chosen.forEach(function (i) {
+      total += parseInt(i.dataset.price, 10);
+      compare += parseInt(i.dataset.compare, 10);
+    });
+    totalEl.textContent = money(total);
+    savingEl.textContent = compare > total ? 'You save ' + money(compare - total) : '';
+    addBtn.disabled = chosen.length < minItems;
+    msg.textContent = chosen.length < minItems
+      ? 'Choose at least ' + minItems + ' items' : '';
+  }
+  items.forEach(function (i) { i.addEventListener('change', update); });
+  update();
+
+  addBtn.addEventListener('click', function () {
+    addBtn.disabled = true; msg.textContent = 'Adding…';
+    fetch(window.Shopify.routes.root + 'cart/add.js', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: selected().map(function (i) { return { id: parseInt(i.value, 10), quantity: 1 }; })
+      })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('add failed');
+      return r.json();
+    }).then(function () {
+      msg.textContent = 'Bundle added to cart.';
+      document.dispatchEvent(new CustomEvent('cart:updated'));
+    }).catch(function () {
+      msg.textContent = 'Could not add the bundle. Please try again.';
+    }).finally(update);
+  });
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Bundle builder",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Build your bundle" },
+    { "type": "textarea", "id": "subheading", "label": "Subheading", "default": "Pick your favourites and add them all in one click." },
+    { "type": "text", "id": "button_text", "label": "Button text", "default": "Add bundle to cart" },
+    { "type": "range", "id": "min_items", "label": "Minimum items", "min": 1, "max": 6, "step": 1, "default": 2 },
+    { "type": "color", "id": "accent", "label": "Accent colour", "default": "#146c43" }
+  ],
+  "blocks": [
+    {
+      "type": "product",
+      "name": "Bundle product",
+      "settings": [
+        { "type": "product", "id": "product", "label": "Product" },
+        { "type": "checkbox", "id": "preselected", "label": "Pre-selected", "default": true }
+      ]
+    }
+  ],
+  "presets": [{ "name": "Bundle builder", "blocks": [{ "type": "product" }, { "type": "product" }, { "type": "product" }] }]
+}
+{% endschema %}

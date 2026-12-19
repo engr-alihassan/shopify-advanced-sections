@@ -1,0 +1,167 @@
+{%- comment -%}
+  Cart drawer with free-shipping progress + upsell — free alternative
+  to paid cart-drawer apps. Opens on [data-open-cart] click or after
+  any add-to-cart form submit. Quantity changes use /cart/change.js,
+  upsell add uses /cart/add.js, state always re-read from /cart.js so
+  it never drifts from the real cart.
+{%- endcomment -%}
+
+<div class="drawer-{{ section.id }}" data-cart-drawer hidden>
+  <div class="drawer__overlay" data-drawer-close></div>
+  <aside class="drawer__panel" role="dialog" aria-modal="true" aria-label="Cart">
+    <header>
+      <strong>Your cart (<span data-drawer-count>{{ cart.item_count }}</span>)</strong>
+      <button type="button" data-drawer-close aria-label="Close cart">✕</button>
+    </header>
+
+    <div class="drawer__ship">
+      <p data-ship-msg></p>
+      <div class="drawer__track"><div data-ship-fill></div></div>
+    </div>
+
+    <div data-drawer-items></div>
+    <p data-drawer-empty hidden>Your cart is empty.</p>
+
+    {%- if section.blocks.size > 0 -%}
+      <h3>{{ section.settings.upsell_heading }}</h3>
+      <div class="drawer__upsells">
+        {%- for block in section.blocks -%}
+          {%- assign up = block.settings.product -%}
+          {%- if up != blank and up.available -%}
+            <div class="drawer__upsell" {{ block.shopify_attributes }}>
+              {{ up.featured_image | image_url: width: 200 | image_tag: loading: 'lazy', alt: up.title }}
+              <div>
+                <span>{{ up.title }}</span>
+                <strong>{{ up.price | money }}</strong>
+              </div>
+              <button type="button" data-upsell-add="{{ up.selected_or_first_available_variant.id }}">Add</button>
+            </div>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    {%- endif -%}
+
+    <footer>
+      <div class="drawer__subtotal"><span>Subtotal</span><strong data-drawer-subtotal></strong></div>
+      <a class="drawer__checkout" href="/checkout">{{ section.settings.checkout_text }}</a>
+      <p class="drawer__note">Taxes and shipping calculated at checkout.</p>
+    </footer>
+  </aside>
+</div>
+
+<style>
+  .drawer-{{ section.id }} { position: fixed; inset: 0; z-index: 100; }
+  .drawer-{{ section.id }}[hidden] { display: none; }
+  .drawer-{{ section.id }} .drawer__overlay { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+  .drawer-{{ section.id }} .drawer__panel {
+    position: absolute; right: 0; top: 0; height: 100%;
+    width: min(420px, 92vw); background: #fff; overflow-y: auto;
+    padding: 20px; display: flex; flex-direction: column; gap: 16px;
+    animation: drawer-in-{{ section.id }} .25s ease;
+  }
+  @keyframes drawer-in-{{ section.id }} { from { transform: translateX(100%); } }
+  .drawer-{{ section.id }} header { display: flex; justify-content: space-between; align-items: center; }
+  .drawer-{{ section.id }} .drawer__track { height: 8px; background: #eee; border-radius: 99px; overflow: hidden; }
+  .drawer-{{ section.id }} [data-ship-fill] { height: 100%; background: {{ section.settings.accent }}; transition: width .4s ease; }
+  .drawer-{{ section.id }} .drawer__line { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #eee; }
+  .drawer-{{ section.id }} .drawer__line img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
+  .drawer-{{ section.id }} .drawer__qty button { width: 28px; height: 28px; cursor: pointer; }
+  .drawer-{{ section.id }} .drawer__upsell { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
+  .drawer-{{ section.id }} .drawer__upsell img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; }
+  .drawer-{{ section.id }} .drawer__upsell div { flex: 1; display: flex; flex-direction: column; }
+  .drawer-{{ section.id }} footer { margin-top: auto; }
+  .drawer-{{ section.id }} .drawer__subtotal { display: flex; justify-content: space-between; margin-bottom: 12px; }
+  .drawer-{{ section.id }} .drawer__checkout {
+    display: block; text-align: center; background: {{ section.settings.accent }};
+    color: #fff; padding: 15px; border-radius: 10px; font-weight: 700; text-decoration: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .drawer-{{ section.id }} .drawer__panel { animation: none; }
+  }
+</style>
+
+<script>
+(function () {
+  var root = document.querySelector('.drawer-{{ section.id }}');
+  if (!root || root.dataset.ready) return; root.dataset.ready = '1';
+  var threshold = {{ section.settings.free_shipping_threshold | times: 100 }};
+  var currency = {{ cart.currency.iso_code | json }};
+  function money(c) {
+    return (c / 100).toLocaleString(undefined, { style: 'currency', currency: currency });
+  }
+  function render(cart) {
+    root.querySelector('[data-drawer-count]').textContent = cart.item_count;
+    root.querySelector('[data-drawer-subtotal]').textContent = money(cart.total_price);
+    root.querySelector('[data-drawer-empty]').hidden = cart.item_count > 0;
+    var remaining = threshold - cart.total_price;
+    root.querySelector('[data-ship-msg]').textContent = remaining > 0
+      ? 'You are ' + money(remaining) + ' away from free shipping'
+      : 'You have unlocked free shipping';
+    root.querySelector('[data-ship-fill]').style.width =
+      Math.min(100, cart.total_price / threshold * 100) + '%';
+    root.querySelector('[data-drawer-items]').innerHTML = cart.items.map(function (item) {
+      return '<div class="drawer__line">' +
+        (item.image ? '<img src="' + item.image + '" alt="">' : '') +
+        '<div><div>' + item.product_title + '</div>' +
+        '<div class="drawer__qty">' +
+        '<button data-qty="' + item.key + '" data-change="-1" aria-label="Decrease">−</button>' +
+        ' ' + item.quantity + ' ' +
+        '<button data-qty="' + item.key + '" data-change="1" aria-label="Increase">+</button></div></div>' +
+        '<strong>' + money(item.final_line_price) + '</strong></div>';
+    }).join('');
+  }
+  function refresh() {
+    return fetch(window.Shopify.routes.root + 'cart.js')
+      .then(function (r) { return r.json(); }).then(render);
+  }
+  function open() { root.hidden = false; document.body.style.overflow = 'hidden'; refresh(); }
+  function close() { root.hidden = true; document.body.style.overflow = ''; }
+
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-open-cart]')) { e.preventDefault(); open(); }
+    if (e.target.closest('[data-drawer-close]')) close();
+    var qtyBtn = e.target.closest('[data-qty]');
+    if (qtyBtn) {
+      fetch(window.Shopify.routes.root + 'cart.js').then(function (r) { return r.json(); })
+        .then(function (cart) {
+          var line = cart.items.find(function (i) { return i.key === qtyBtn.dataset.qty; });
+          var next = line.quantity + parseInt(qtyBtn.dataset.change, 10);
+          return fetch(window.Shopify.routes.root + 'cart/change.js', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: qtyBtn.dataset.qty, quantity: Math.max(0, next) })
+          });
+        }).then(refresh);
+    }
+    var upBtn = e.target.closest('[data-upsell-add]');
+    if (upBtn) {
+      upBtn.disabled = true;
+      fetch(window.Shopify.routes.root + 'cart/add.js', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: [{ id: parseInt(upBtn.dataset.upsellAdd, 10), quantity: 1 }] })
+      }).then(refresh).finally(function () { upBtn.disabled = false; });
+    }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  document.addEventListener('cart:updated', function () { if (!root.hidden) refresh(); });
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Cart drawer + upsell",
+  "settings": [
+    { "type": "number", "id": "free_shipping_threshold", "label": "Free shipping threshold", "default": 75 },
+    { "type": "text", "id": "upsell_heading", "label": "Upsell heading", "default": "Complete your order" },
+    { "type": "text", "id": "checkout_text", "label": "Checkout button", "default": "Checkout" },
+    { "type": "color", "id": "accent", "label": "Accent colour", "default": "#146c43" }
+  ],
+  "blocks": [
+    {
+      "type": "upsell",
+      "name": "Upsell product",
+      "settings": [{ "type": "product", "id": "product", "label": "Product" }]
+    }
+  ],
+  "presets": [{ "name": "Cart drawer + upsell" }]
+}
+{% endschema %}

@@ -1,0 +1,102 @@
+{%- comment -%}
+  Shoppable video — free alternative to paid video-shopping apps.
+  Vertical video cards (UGC style) with a product chip overlaid.
+  Videos autoplay muted only while on screen (IntersectionObserver)
+  and pause off-screen, so the page stays fast. Poster images keep
+  layout stable before the video loads.
+{%- endcomment -%}
+
+<section class="sv-{{ section.id }}">
+  <h2>{{ section.settings.heading }}</h2>
+  <div class="sv__row">
+    {%- for block in section.blocks -%}
+      {%- assign item = block.settings.product -%}
+      <article class="sv__card" {{ block.shopify_attributes }}>
+        {%- if block.settings.video != blank -%}
+          {{ block.settings.video | video_tag: autoplay: false, loop: true, muted: true, controls: false, image_size: '600x' }}
+        {%- elsif block.settings.poster != blank -%}
+          {{ block.settings.poster | image_url: width: 600 | image_tag: loading: 'lazy', alt: block.settings.caption }}
+        {%- endif -%}
+        {%- if block.settings.caption != blank -%}
+          <p class="sv__caption">{{ block.settings.caption }}</p>
+        {%- endif -%}
+        {%- if item != blank -%}
+          <a class="sv__chip" href="{{ item.url }}">
+            {{ item.featured_image | image_url: width: 120 | image_tag: loading: 'lazy', alt: item.title }}
+            <span>{{ item.title }}<strong>{{ item.price | money }}</strong></span>
+          </a>
+        {%- endif -%}
+      </article>
+    {%- endfor -%}
+  </div>
+</section>
+
+<style>
+  .sv-{{ section.id }} { max-width: 1200px; margin: 0 auto; padding: 32px 16px; }
+  .sv-{{ section.id }} .sv__row {
+    display: grid; gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+  .sv-{{ section.id }} .sv__card { position: relative; border-radius: 16px; overflow: hidden; background: #111; }
+  .sv-{{ section.id }} .sv__card video,
+  .sv-{{ section.id }} .sv__card > img {
+    width: 100%; aspect-ratio: 9 / 16; object-fit: cover; display: block;
+  }
+  .sv-{{ section.id }} .sv__caption {
+    position: absolute; left: 12px; right: 12px; bottom: 76px;
+    color: #fff; font-weight: 600; text-shadow: 0 1px 8px rgba(0,0,0,.6); margin: 0;
+  }
+  .sv-{{ section.id }} .sv__chip {
+    position: absolute; left: 12px; right: 12px; bottom: 12px;
+    display: flex; gap: 10px; align-items: center;
+    background: rgba(255,255,255,.95); border-radius: 12px; padding: 8px;
+    color: #111; text-decoration: none; font-size: 14px;
+  }
+  .sv-{{ section.id }} .sv__chip img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+  .sv-{{ section.id }} .sv__chip span { display: flex; flex-direction: column; }
+  @media (max-width: 749px) {
+    .sv-{{ section.id }} .sv__row {
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+      padding-bottom: 8px; -webkit-overflow-scrolling: touch;
+    }
+    .sv-{{ section.id }} .sv__card { flex: 0 0 72%; scroll-snap-align: start; }
+  }
+</style>
+
+<script>
+(function () {
+  var root = document.querySelector('.sv-{{ section.id }}');
+  if (!root || root.dataset.ready) return; root.dataset.ready = '1';
+  var videos = root.querySelectorAll('video');
+  if (!('IntersectionObserver' in window)) return;
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) { entry.target.play().catch(function () {}); }
+      else { entry.target.pause(); }
+    });
+  }, { threshold: 0.45 });
+  videos.forEach(function (v) { v.muted = true; v.playsInline = true; observer.observe(v); });
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Shoppable video",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Shop the look" }
+  ],
+  "blocks": [
+    {
+      "type": "video_card",
+      "name": "Video card",
+      "settings": [
+        { "type": "video", "id": "video", "label": "Video" },
+        { "type": "image_picker", "id": "poster", "label": "Poster image (if no video)" },
+        { "type": "text", "id": "caption", "label": "Caption" },
+        { "type": "product", "id": "product", "label": "Tagged product" }
+      ]
+    }
+  ],
+  "presets": [{ "name": "Shoppable video", "blocks": [{ "type": "video_card" }, { "type": "video_card" }, { "type": "video_card" }] }]
+}
+{% endschema %}

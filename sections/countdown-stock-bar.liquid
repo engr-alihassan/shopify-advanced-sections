@@ -1,0 +1,110 @@
+{%- comment -%}
+  Countdown timer + stock progress bar — free alternative to paid
+  urgency apps. Two modes: fixed end date, or evergreen per-visitor
+  timer stored in sessionStorage (honest urgency: it resets per
+  session, it does not fake a deadline for everyone).
+  Stock bar reads real variant inventory when the theme exposes it.
+{%- endcomment -%}
+
+<section class="cd-{{ section.id }}" data-countdown
+         data-mode="{{ section.settings.mode }}"
+         data-end="{{ section.settings.end_date }}"
+         data-hours="{{ section.settings.evergreen_hours }}">
+  <h3>{{ section.settings.heading }}</h3>
+  <div class="cd__boxes" role="timer" aria-live="off">
+    <div><strong data-cd-d>00</strong><span>Days</span></div>
+    <div><strong data-cd-h>00</strong><span>Hours</span></div>
+    <div><strong data-cd-m>00</strong><span>Mins</span></div>
+    <div><strong data-cd-s>00</strong><span>Secs</span></div>
+  </div>
+  {%- assign variant = product.selected_or_first_available_variant -%}
+  {%- if section.settings.show_stock and variant.inventory_management != blank -%}
+    {%- assign stock = variant.inventory_quantity -%}
+    {%- assign pct = stock | times: 100.0 | divided_by: section.settings.stock_reference -%}
+    {%- if pct > 100 -%}{%- assign pct = 100 -%}{%- endif -%}
+    <p class="cd__stock-text">
+      {%- if stock <= section.settings.low_stock_threshold -%}
+        Only {{ stock }} left in stock
+      {%- else -%}
+        In stock and ready to ship
+      {%- endif -%}
+    </p>
+    <div class="cd__track"><div style="width: {{ pct }}%"></div></div>
+  {%- endif -%}
+</section>
+
+<style>
+  .cd-{{ section.id }} { text-align: center; padding: 28px 16px; max-width: 640px; margin: 0 auto; }
+  .cd-{{ section.id }} .cd__boxes { display: flex; gap: 12px; justify-content: center; }
+  .cd-{{ section.id }} .cd__boxes div {
+    background: #111; color: #fff; border-radius: 12px;
+    min-width: 72px; padding: 14px 10px;
+    display: flex; flex-direction: column;
+  }
+  .cd-{{ section.id }} .cd__boxes strong { font-size: 28px; font-variant-numeric: tabular-nums; }
+  .cd-{{ section.id }} .cd__boxes span { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .75; }
+  .cd-{{ section.id }} .cd__track { height: 10px; background: #eee; border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .cd-{{ section.id }} .cd__track div { height: 100%; background: {{ section.settings.accent }}; }
+  @media (max-width: 749px) {
+    .cd-{{ section.id }} .cd__boxes div { min-width: 60px; flex: 1; }
+    .cd-{{ section.id }} .cd__boxes strong { font-size: 22px; }
+  }
+</style>
+
+<script>
+(function () {
+  var root = document.querySelector('.cd-{{ section.id }}');
+  if (!root || root.dataset.ready) return; root.dataset.ready = '1';
+  var end;
+  if (root.dataset.mode === 'evergreen') {
+    var key = 'cd-end-{{ section.id }}';
+    end = parseInt(sessionStorage.getItem(key) || '0', 10);
+    if (!end || end < Date.now()) {
+      end = Date.now() + parseFloat(root.dataset.hours) * 3600 * 1000;
+      sessionStorage.setItem(key, String(end));
+    }
+  } else {
+    end = new Date(root.dataset.end).getTime();
+  }
+  var els = {
+    d: root.querySelector('[data-cd-d]'), h: root.querySelector('[data-cd-h]'),
+    m: root.querySelector('[data-cd-m]'), s: root.querySelector('[data-cd-s]')
+  };
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function tick() {
+    var diff = Math.max(0, end - Date.now());
+    var totalSeconds = Math.floor(diff / 1000);
+    els.d.textContent = pad(Math.floor(totalSeconds / 86400));
+    els.h.textContent = pad(Math.floor(totalSeconds % 86400 / 3600));
+    els.m.textContent = pad(Math.floor(totalSeconds % 3600 / 60));
+    els.s.textContent = pad(totalSeconds % 60);
+    if (diff <= 0) clearInterval(timer);
+  }
+  tick();
+  var timer = setInterval(tick, 1000);
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Countdown + stock bar",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Sale ends soon" },
+    {
+      "type": "select", "id": "mode", "label": "Timer mode",
+      "options": [
+        { "value": "fixed", "label": "Fixed end date" },
+        { "value": "evergreen", "label": "Evergreen (per visitor session)" }
+      ],
+      "default": "fixed"
+    },
+    { "type": "text", "id": "end_date", "label": "End date (YYYY-MM-DDTHH:MM)", "default": "2026-12-31T23:59" },
+    { "type": "range", "id": "evergreen_hours", "label": "Evergreen hours", "min": 1, "max": 72, "step": 1, "default": 24 },
+    { "type": "checkbox", "id": "show_stock", "label": "Show stock bar (product pages)", "default": true },
+    { "type": "range", "id": "stock_reference", "label": "Stock bar full at (units)", "min": 10, "max": 500, "step": 10, "default": 100 },
+    { "type": "range", "id": "low_stock_threshold", "label": "Low stock message at or below", "min": 1, "max": 50, "step": 1, "default": 10 },
+    { "type": "color", "id": "accent", "label": "Accent colour", "default": "#b3261e" }
+  ],
+  "presets": [{ "name": "Countdown + stock bar" }]
+}
+{% endschema %}

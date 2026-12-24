@@ -109,3 +109,17 @@ spot a bug or want a variation, open an issue.
 
 — Ali Hassan, Shopify & e-commerce developer since 2018.
 [LinkedIn](https://www.linkedin.com/in/ali-hassan-shopify-developer/)
+## 9. Sticky add to cart - `sections/sticky-add-to-cart.liquid`
+
+A fixed buy bar for long product pages. It appears after the shopper scrolls
+past the main buy button and keeps the price, variant picker, optional
+quantity and add-to-cart button one tap away. Top or bottom position,
+scroll distance, colours and mobile-only mode are theme-editor settings.
+Adds to cart with the Ajax Cart API and falls back to a normal form post if
+that request fails, so the sale is never lost.
+
+
+
+
+
+

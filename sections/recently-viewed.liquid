@@ -1,0 +1,225 @@
+{%- comment -%}
+  Recently viewed products — free alternative to paid "recently
+  viewed / browsing history" apps. No app script, no tracking
+  service: the history lives in the visitor's own browser
+  (localStorage) and never leaves the device.
+
+  How it works: add this section to the product template (it can
+  sit anywhere on the page) and to any other template where you
+  want the row to show — homepage, collection, cart. On a product
+  page the section records that product; everywhere it renders
+  the last products the visitor looked at, newest first, with the
+  product they are currently on left out. If there is no history
+  yet the section stays hidden, so first-time visitors never see
+  an empty box.
+
+  Prices are stored as the formatted strings Shopify rendered on
+  the product page, so they match the store's money format.
+{%- endcomment -%}
+
+<section class="rv-{{ section.id }}" data-recently-viewed hidden
+         data-max="{{ section.settings.max_items }}"
+         data-show-price="{{ section.settings.show_price }}"
+         data-ratio="{{ section.settings.image_ratio }}">
+  <div class="rv__head">
+    {%- if section.settings.heading != blank -%}
+      <h2>{{ section.settings.heading }}</h2>
+    {%- endif -%}
+    {%- if section.settings.show_clear -%}
+      <button type="button" class="rv__clear" data-rv-clear>Clear history</button>
+    {%- endif -%}
+  </div>
+  <ul class="rv__grid" data-rv-grid></ul>
+  {%- if product -%}
+    <script type="application/json" data-rv-current>
+      {
+        "handle": {{ product.handle | json }},
+        "title": {{ product.title | json }},
+        "url": {{ product.url | json }},
+        "price": {{ product.price | money | json }},
+        "compareAt": {% if product.compare_at_price > product.price %}{{ product.compare_at_price | money | json }}{% else %}null{% endif %},
+        "image": {% if product.featured_image %}{{ product.featured_image | image_url: width: 600 | json }}{% else %}null{% endif %},
+        "available": {{ product.available | json }}
+      }
+    </script>
+  {%- endif -%}
+</section>
+
+<style>
+  .rv-{{ section.id }} { padding: 36px 16px; max-width: 1200px; margin: 0 auto; }
+  .rv-{{ section.id }}[hidden] { display: none; }
+  .rv-{{ section.id }} .rv__head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 16px; margin-bottom: 18px;
+  }
+  .rv-{{ section.id }} h2 { margin: 0; font-size: 24px; }
+  .rv-{{ section.id }} .rv__clear {
+    background: none; border: 0; padding: 4px 0; cursor: pointer;
+    font: inherit; font-size: 13px; text-decoration: underline; opacity: .7;
+  }
+  .rv-{{ section.id }} .rv__clear:hover { opacity: 1; }
+  .rv-{{ section.id }} .rv__grid {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; gap: 16px;
+    grid-template-columns: repeat({{ section.settings.columns }}, 1fr);
+  }
+  .rv-{{ section.id }} .rv__card a {
+    display: block; color: inherit; text-decoration: none;
+  }
+  .rv-{{ section.id }} .rv__media {
+    position: relative; overflow: hidden; border-radius: 12px;
+    background: #f4f4f4; aspect-ratio: 1 / 1;
+  }
+  .rv-{{ section.id }}[data-ratio="portrait"] .rv__media { aspect-ratio: 4 / 5; }
+  .rv-{{ section.id }} .rv__media img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .rv-{{ section.id }} .rv__badge {
+    position: absolute; top: 10px; left: 10px;
+    background: #111; color: #fff; font-size: 12px;
+    padding: 4px 10px; border-radius: 99px;
+  }
+  .rv-{{ section.id }} .rv__title { margin-top: 10px; font-size: 15px; line-height: 1.35; }
+  .rv-{{ section.id }} .rv__price { margin-top: 4px; font-size: 14px; }
+  .rv-{{ section.id }} .rv__price s { opacity: .55; margin-left: 6px; }
+  .rv-{{ section.id }} a:focus-visible,
+  .rv-{{ section.id }} button:focus-visible {
+    outline: 2px solid currentColor; outline-offset: 3px;
+  }
+  @media (max-width: 749px) {
+    .rv-{{ section.id }} { padding: 28px 12px; }
+    .rv-{{ section.id }} .rv__grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .rv-{{ section.id }} h2 { font-size: 20px; }
+  }
+</style>
+
+<script>
+(function () {
+  var root = document.querySelector('.rv-{{ section.id }}');
+  if (!root || root.dataset.ready) return; root.dataset.ready = '1';
+
+  var KEY = 'rv-products-v1';
+  var KEEP = 12;
+
+  function read() {
+    try {
+      var list = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  function write(list) {
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+  }
+
+  var current = null;
+  var tag = root.querySelector('[data-rv-current]');
+  if (tag) {
+    try { current = JSON.parse(tag.textContent); } catch (e) { current = null; }
+  }
+
+  var history = read();
+  if (current && current.handle) {
+    history = history.filter(function (item) {
+      return item && item.handle !== current.handle;
+    });
+    history.unshift(current);
+    write(history.slice(0, KEEP));
+  }
+
+  var max = parseInt(root.dataset.max, 10) || 4;
+  var showPrice = root.dataset.showPrice === 'true';
+  var items = history.filter(function (item) {
+    return item && item.handle && item.url &&
+      (!current || item.handle !== current.handle);
+  }).slice(0, max);
+
+  if (!items.length) {
+    // In the theme editor, show why the section looks empty.
+    if (window.Shopify && Shopify.designMode) {
+      root.hidden = false;
+      var note = document.createElement('p');
+      note.textContent = 'Recently viewed: products a visitor opens will appear here. Nothing to show yet.';
+      root.appendChild(note);
+    }
+    return;
+  }
+
+  var grid = root.querySelector('[data-rv-grid]');
+  items.forEach(function (item) {
+    var li = document.createElement('li');
+    li.className = 'rv__card';
+
+    var link = document.createElement('a');
+    link.href = item.url;
+
+    var media = document.createElement('div');
+    media.className = 'rv__media';
+    if (item.image) {
+      var img = document.createElement('img');
+      img.src = item.image;
+      img.alt = item.title || '';
+      img.loading = 'lazy';
+      media.appendChild(img);
+    }
+    if (item.available === false) {
+      var badge = document.createElement('span');
+      badge.className = 'rv__badge';
+      badge.textContent = 'Sold out';
+      media.appendChild(badge);
+    }
+    link.appendChild(media);
+
+    var title = document.createElement('div');
+    title.className = 'rv__title';
+    title.textContent = item.title || '';
+    link.appendChild(title);
+
+    if (showPrice && item.price) {
+      var price = document.createElement('div');
+      price.className = 'rv__price';
+      price.textContent = item.price;
+      if (item.compareAt) {
+        var was = document.createElement('s');
+        was.textContent = item.compareAt;
+        price.appendChild(was);
+      }
+      link.appendChild(price);
+    }
+
+    li.appendChild(link);
+    grid.appendChild(li);
+  });
+
+  root.hidden = false;
+
+  var clear = root.querySelector('[data-rv-clear]');
+  if (clear) {
+    clear.addEventListener('click', function () {
+      write([]);
+      root.hidden = true;
+    });
+  }
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Recently viewed",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Recently viewed" },
+    { "type": "range", "id": "max_items", "label": "Products to show", "min": 2, "max": 12, "step": 1, "default": 4 },
+    { "type": "range", "id": "columns", "label": "Columns (desktop)", "min": 2, "max": 5, "step": 1, "default": 4 },
+    {
+      "type": "select", "id": "image_ratio", "label": "Image shape",
+      "options": [
+        { "value": "square", "label": "Square" },
+        { "value": "portrait", "label": "Portrait (4:5)" }
+      ],
+      "default": "square"
+    },
+    { "type": "checkbox", "id": "show_price", "label": "Show price", "default": true },
+    { "type": "checkbox", "id": "show_clear", "label": "Show \"Clear history\" button", "default": true }
+  ],
+  "presets": [{ "name": "Recently viewed" }]
+}
+{% endschema %}

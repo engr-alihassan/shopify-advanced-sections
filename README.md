@@ -123,3 +123,15 @@ that request fails, so the sale is never lost.
 
 
 
+## 10. Recently viewed — `sections/recently-viewed.liquid`
+
+Products the visitor has looked at, newest first, with no app and no
+tracking service — the history lives in the visitor's own browser
+(localStorage) and never leaves the device. Add the section to the
+product template so it records each product viewed, then add it to the
+homepage, collection or cart template to show the row. The product
+being viewed is left out of its own row, sold-out items get a badge,
+compare-at prices show struck through, and the section stays hidden
+until there is history to show. Heading, number of products, desktop
+columns, image shape, price display and an optional "Clear history"
+button are theme-editor settings.

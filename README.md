@@ -140,3 +140,7 @@ button are theme-editor settings.
 ## 11. Wishlist — `sections/wishlist.liquid`
 
 A wishlist with no app and no customer account. Add a heart button anywhere with `data-wishlist-toggle="{{ product.handle }}"`; saved handles live in the visitor's browser (localStorage) and this section renders them as a product grid with prices, compare-at strikethrough, sold-out label, remove buttons and an optional clear-all. Handles for deleted products clean themselves up. Heading, empty-state text/link, desktop columns, image ratio, accent colour and padding are theme-editor settings.
+
+## 12. Size guide — `sections/size-guide.liquid`
+
+A size-chart modal for product templates, replacing the usual size-guide app. Rows are theme-editor blocks, so measurements are edited without touching code. Values are entered in centimetres and the built-in cm/inch toggle converts them in the browser; size labels (S, M, L) stay as written. Closes on the button, the overlay, or Escape, and returns focus to the button that opened it.

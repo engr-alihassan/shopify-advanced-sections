@@ -135,3 +135,8 @@ compare-at prices show struck through, and the section stays hidden
 until there is history to show. Heading, number of products, desktop
 columns, image shape, price display and an optional "Clear history"
 button are theme-editor settings.
+
+
+## 11. Wishlist — `sections/wishlist.liquid`
+
+A wishlist with no app and no customer account. Add a heart button anywhere with `data-wishlist-toggle="{{ product.handle }}"`; saved handles live in the visitor's browser (localStorage) and this section renders them as a product grid with prices, compare-at strikethrough, sold-out label, remove buttons and an optional clear-all. Handles for deleted products clean themselves up. Heading, empty-state text/link, desktop columns, image ratio, accent colour and padding are theme-editor settings.

@@ -1,0 +1,194 @@
+{%- comment -%}
+  Wishlist — no app, no account needed.
+
+  Add a heart button anywhere in your theme:
+    <button type="button" data-wishlist-toggle="{{ product.handle }}">Save</button>
+
+  Handles are kept in the visitor's localStorage. This section reads that
+  list and renders the saved products. Put it on a page template, or on
+  the account page if you want it next to orders.
+{%- endcomment -%}
+
+<section class="wishlist wishlist-{{ section.id }}" data-wishlist-section>
+  <div class="wishlist__inner">
+    {%- if section.settings.heading != blank -%}
+      <h2 class="wishlist__heading">{{ section.settings.heading }}</h2>
+    {%- endif -%}
+
+    <p class="wishlist__empty" data-wishlist-empty>
+      {{ section.settings.empty_text }}
+      {%- if section.settings.empty_link != blank -%}
+        <a href="{{ section.settings.empty_link }}">{{ section.settings.empty_link_text }}</a>
+      {%- endif -%}
+    </p>
+
+    <ul class="wishlist__grid" data-wishlist-grid hidden></ul>
+
+    {%- if section.settings.show_clear -%}
+      <button type="button" class="wishlist__clear" data-wishlist-clear hidden>
+        Clear wishlist
+      </button>
+    {%- endif -%}
+  </div>
+</section>
+
+<style>
+  .wishlist-{{ section.id }} {
+    --wl-columns: {{ section.settings.columns }};
+    --wl-accent: {{ section.settings.accent }};
+    padding: {{ section.settings.padding_top }}px 1.5rem {{ section.settings.padding_bottom }}px;
+  }
+  .wishlist__inner { max-width: 120rem; margin: 0 auto; }
+  .wishlist__heading { margin: 0 0 1.5rem; }
+  .wishlist__grid {
+    display: grid; gap: 1.5rem; margin: 0; padding: 0; list-style: none;
+    grid-template-columns: repeat(var(--wl-columns), minmax(0, 1fr));
+  }
+  .wishlist__card img {
+    width: 100%; height: auto; display: block;
+    aspect-ratio: {{ section.settings.image_ratio }}; object-fit: cover;
+  }
+  .wishlist__title { display: block; margin-top: .75rem; text-decoration: none; }
+  .wishlist__price { margin-top: .25rem; }
+  .wishlist__price s { opacity: .6; margin-right: .4rem; }
+  .wishlist__remove {
+    margin-top: .5rem; padding: 0; background: none; border: 0;
+    color: var(--wl-accent); cursor: pointer; text-decoration: underline;
+  }
+  .wishlist__clear { margin-top: 1.5rem; cursor: pointer; }
+  .wishlist__remove:focus-visible,
+  .wishlist__clear:focus-visible { outline: 2px solid var(--wl-accent); outline-offset: 2px; }
+  @media screen and (max-width: 749px) {
+    .wishlist__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  }
+</style>
+
+<script>
+  (function () {
+    if (window.__wishlistReady) return;
+    window.__wishlistReady = true;
+
+    var KEY = 'wishlist-handles';
+
+    function read() {
+      try { return JSON.parse(localStorage.getItem(KEY)) || []; }
+      catch (e) { return []; }
+    }
+    function write(handles) {
+      try { localStorage.setItem(KEY, JSON.stringify(handles)); } catch (e) {}
+      document.dispatchEvent(new CustomEvent('wishlist:updated', { detail: handles }));
+    }
+    function money(cents) {
+      return (cents / 100).toLocaleString(undefined, {
+        style: 'currency', currency: Shopify.currency.active || 'USD'
+      });
+    }
+
+    // Heart buttons anywhere on the page
+    document.addEventListener('click', function (event) {
+      var btn = event.target.closest('[data-wishlist-toggle]');
+      if (!btn) return;
+      var handle = btn.getAttribute('data-wishlist-toggle');
+      var handles = read();
+      var i = handles.indexOf(handle);
+      if (i > -1) { handles.splice(i, 1); } else { handles.push(handle); }
+      write(handles);
+      syncButtons();
+      render();
+    });
+
+    function syncButtons() {
+      var handles = read();
+      document.querySelectorAll('[data-wishlist-toggle]').forEach(function (btn) {
+        var saved = handles.indexOf(btn.getAttribute('data-wishlist-toggle')) > -1;
+        btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
+        btn.classList.toggle('is-saved', saved);
+      });
+    }
+
+    function render() {
+      document.querySelectorAll('[data-wishlist-section]').forEach(function (root) {
+        var grid = root.querySelector('[data-wishlist-grid]');
+        var empty = root.querySelector('[data-wishlist-empty]');
+        var clear = root.querySelector('[data-wishlist-clear]');
+        var handles = read();
+
+        if (!handles.length) {
+          grid.hidden = true; grid.innerHTML = '';
+          empty.hidden = false;
+          if (clear) clear.hidden = true;
+          return;
+        }
+
+        Promise.all(handles.map(function (handle) {
+          return fetch('/products/' + handle + '.js')
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .catch(function () { return null; });
+        })).then(function (products) {
+          // Drop handles for products that no longer exist
+          var live = products.filter(Boolean);
+          if (live.length !== handles.length) {
+            write(live.map(function (p) { return p.handle; }));
+          }
+          grid.innerHTML = live.map(function (p) {
+            var img = p.featured_image
+              ? '<img src="' + p.featured_image + '" alt="" loading="lazy">'
+              : '';
+            var compare = p.compare_at_price > p.price
+              ? '<s>' + money(p.compare_at_price) + '</s>' : '';
+            var soldOut = p.available ? '' : ' — Sold out';
+            return '<li class="wishlist__card">'
+              + '<a href="' + p.url + '">' + img + '</a>'
+              + '<a class="wishlist__title" href="' + p.url + '">' + p.title + soldOut + '</a>'
+              + '<div class="wishlist__price">' + compare + money(p.price) + '</div>'
+              + '<button type="button" class="wishlist__remove" data-wishlist-toggle="'
+              + p.handle + '">Remove</button></li>';
+          }).join('');
+          grid.hidden = !live.length;
+          empty.hidden = !!live.length;
+          if (clear) clear.hidden = !live.length;
+        });
+      });
+    }
+
+    document.addEventListener('click', function (event) {
+      if (!event.target.closest('[data-wishlist-clear]')) return;
+      write([]);
+      syncButtons();
+      render();
+    });
+
+    document.addEventListener('shopify:section:load', function () {
+      syncButtons(); render();
+    });
+
+    syncButtons();
+    render();
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Wishlist",
+  "tag": "section",
+  "class": "section-wishlist",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Your wishlist" },
+    { "type": "text", "id": "empty_text", "label": "Empty text", "default": "Nothing saved yet." },
+    { "type": "url", "id": "empty_link", "label": "Empty link" },
+    { "type": "text", "id": "empty_link_text", "label": "Empty link text", "default": "Browse products" },
+    { "type": "checkbox", "id": "show_clear", "label": "Show clear button", "default": true },
+    { "type": "range", "id": "columns", "label": "Desktop columns", "min": 2, "max": 5, "step": 1, "default": 4 },
+    { "type": "select", "id": "image_ratio", "label": "Image ratio", "default": "1 / 1",
+      "options": [
+        { "value": "1 / 1", "label": "Square" },
+        { "value": "3 / 4", "label": "Portrait" },
+        { "value": "4 / 3", "label": "Landscape" }
+      ] },
+    { "type": "color", "id": "accent", "label": "Accent colour", "default": "#146c43" },
+    { "type": "range", "id": "padding_top", "label": "Padding top", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 36 },
+    { "type": "range", "id": "padding_bottom", "label": "Padding bottom", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 36 }
+  ],
+  "presets": [{ "name": "Wishlist" }]
+}
+{% endschema %}

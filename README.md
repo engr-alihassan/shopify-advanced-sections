@@ -144,3 +144,8 @@ A wishlist with no app and no customer account. Add a heart button anywhere with
 ## 12. Size guide — `sections/size-guide.liquid`
 
 A size-chart modal for product templates, replacing the usual size-guide app. Rows are theme-editor blocks, so measurements are edited without touching code. Values are entered in centimetres and the built-in cm/inch toggle converts them in the browser; size labels (S, M, L) stay as written. Closes on the button, the overlay, or Escape, and returns focus to the button that opened it.
+
+
+## 13. FAQ accordion — `sections/faq-accordion.liquid`
+
+Searchable FAQ with questions as theme-editor blocks and rich-text answers. Optional live search filter, open-first and close-others settings, accessible toggle buttons. Replaces a paid FAQ app.

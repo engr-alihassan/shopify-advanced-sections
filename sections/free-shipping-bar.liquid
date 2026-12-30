@@ -1,0 +1,167 @@
+{% comment %}
+  Free shipping progress bar
+  Shows how close the cart is to a free-shipping threshold and updates
+  when the cart changes, without a page reload. Works on any page the
+  section is added to (cart page, drawer host page, announcement area).
+{% endcomment %}
+
+{%- liquid
+  assign threshold_cents = section.settings.threshold | times: 100
+  assign cart_total = cart.total_price
+  assign remaining = threshold_cents | minus: cart_total
+  if threshold_cents > 0
+    assign percent = cart_total | times: 100 | divided_by: threshold_cents
+  else
+    assign percent = 100
+  endif
+  if percent > 100
+    assign percent = 100
+  endif
+-%}
+
+<div
+  class="free-shipping-bar"
+  data-free-shipping-bar
+  data-threshold="{{ threshold_cents }}"
+  data-empty-message="{{ section.settings.empty_message | escape }}"
+  data-progress-message="{{ section.settings.progress_message | escape }}"
+  data-success-message="{{ section.settings.success_message | escape }}"
+  style="
+    --fsb-bg: {{ section.settings.background }};
+    --fsb-text: {{ section.settings.text_color }};
+    --fsb-track: {{ section.settings.track_color }};
+    --fsb-fill: {{ section.settings.fill_color }};
+  "
+>
+  <p class="free-shipping-bar__message" data-fsb-message aria-live="polite">
+    {%- if cart.item_count == 0 -%}
+      {{ section.settings.empty_message }}
+    {%- elsif remaining > 0 -%}
+      {% assign remaining_money = remaining | money %}{{ section.settings.progress_message | replace: '[amount]', remaining_money }}
+    {%- else -%}
+      {{ section.settings.success_message }}
+    {%- endif -%}
+  </p>
+  <div
+    class="free-shipping-bar__track"
+    role="progressbar"
+    aria-label="Progress to free shipping"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow="{{ percent }}"
+    data-fsb-track
+  >
+    <span class="free-shipping-bar__fill" data-fsb-fill style="width: {{ percent }}%;"></span>
+  </div>
+</div>
+
+<style>
+  .free-shipping-bar {
+    background: var(--fsb-bg);
+    color: var(--fsb-text);
+    padding: 12px 16px;
+    text-align: center;
+  }
+  .free-shipping-bar__message {
+    margin: 0 0 8px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .free-shipping-bar__track {
+    background: var(--fsb-track);
+    border-radius: 999px;
+    height: 8px;
+    margin: 0 auto;
+    max-width: 420px;
+    overflow: hidden;
+  }
+  .free-shipping-bar__fill {
+    background: var(--fsb-fill);
+    border-radius: inherit;
+    display: block;
+    height: 100%;
+    transition: width 0.35s ease;
+  }
+</style>
+
+<script>
+  (function () {
+    var root = document.querySelector('[data-free-shipping-bar]');
+    if (!root || root.dataset.fsbReady) return;
+    root.dataset.fsbReady = 'true';
+
+    var threshold = parseInt(root.dataset.threshold, 10) || 0;
+    var message = root.querySelector('[data-fsb-message]');
+    var track = root.querySelector('[data-fsb-track]');
+    var fill = root.querySelector('[data-fsb-fill]');
+
+    function money(cents) {
+      var value = (cents / 100).toFixed(2);
+      return window.Shopify && Shopify.formatMoney
+        ? Shopify.formatMoney(cents, {{ shop.money_format | json }})
+        : value;
+    }
+
+    function render(cart) {
+      var total = cart.total_price || 0;
+      var percent = threshold > 0 ? Math.min(100, Math.round((total / threshold) * 100)) : 100;
+      fill.style.width = percent + '%';
+      track.setAttribute('aria-valuenow', percent);
+
+      if (!cart.item_count) {
+        message.textContent = root.dataset.emptyMessage;
+      } else if (total < threshold) {
+        message.textContent = root.dataset.progressMessage.replace('[amount]', money(threshold - total));
+      } else {
+        message.textContent = root.dataset.successMessage;
+      }
+    }
+
+    function refresh() {
+      fetch('/cart.js', { headers: { Accept: 'application/json' } })
+        .then(function (response) { return response.json(); })
+        .then(render)
+        .catch(function () { /* keep the server-rendered state */ });
+    }
+
+    document.addEventListener('cart:updated', refresh);
+    document.addEventListener('cart:refresh', refresh);
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Free shipping bar",
+  "settings": [
+    {
+      "type": "number",
+      "id": "threshold",
+      "label": "Free shipping threshold (major currency unit)",
+      "default": 75
+    },
+    {
+      "type": "text",
+      "id": "empty_message",
+      "label": "Empty cart message",
+      "default": "Free shipping on orders over the threshold"
+    },
+    {
+      "type": "text",
+      "id": "progress_message",
+      "label": "Progress message — use [amount] for the remaining amount",
+      "default": "You are [amount] away from free shipping"
+    },
+    {
+      "type": "text",
+      "id": "success_message",
+      "label": "Success message",
+      "default": "Your order ships free"
+    },
+    { "type": "color", "id": "background", "label": "Background", "default": "#f6f6f7" },
+    { "type": "color", "id": "text_color", "label": "Text", "default": "#1a1a1a" },
+    { "type": "color", "id": "track_color", "label": "Track", "default": "#e3e3e3" },
+    { "type": "color", "id": "fill_color", "label": "Fill", "default": "#1a7f4b" }
+  ],
+  "presets": [{ "name": "Free shipping bar" }]
+}
+{% endschema %}

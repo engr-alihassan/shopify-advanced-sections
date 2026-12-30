@@ -149,3 +149,8 @@ A size-chart modal for product templates, replacing the usual size-guide app. Ro
 ## 13. FAQ accordion — `sections/faq-accordion.liquid`
 
 Searchable FAQ with questions as theme-editor blocks and rich-text answers. Optional live search filter, open-first and close-others settings, accessible toggle buttons. Replaces a paid FAQ app.
+
+
+## 14. Free shipping bar — `sections/free-shipping-bar.liquid`
+
+A standalone free-shipping progress bar you can drop on the cart page, a drawer host page or an announcement area. It shows how close the cart total is to your free-shipping threshold, how much is left to spend, and a success message once the threshold is reached. Threshold (default 75, in your store currency), empty-cart, progress and success messages — the progress message uses `[amount]` for the remaining amount — plus background, text, track and fill colours are theme-editor settings. The bar is server-rendered from the real cart first, then re-reads `/cart.js` whenever the cart changes (`cart:updated` / `cart:refresh` events), so it updates without a page reload and never drifts from the real cart total. The track is a proper `progressbar` with `aria-valuenow`, and the message is announced politely to screen readers.

@@ -1,0 +1,162 @@
+{%- comment -%}
+  Back in stock notify
+  Email capture shown when the selected variant is sold out. Uses the
+  built-in contact form so no app or extra backend is needed; the
+  product and variant are included in the message body.
+{%- endcomment -%}
+
+{%- liquid
+  assign product = section.settings.product | default: product
+  assign current_variant = product.selected_or_first_available_variant
+  assign show_form = false
+  if product != blank and current_variant.available == false
+    assign show_form = true
+  endif
+  if section.settings.always_show
+    assign show_form = true
+  endif
+-%}
+
+{%- if product != blank and show_form -%}
+  <div
+    class="back-in-stock color-{{ section.settings.color_scheme }}"
+    data-section-id="{{ section.id }}"
+  >
+    {%- if section.settings.heading != blank -%}
+      <h3 class="back-in-stock__heading">{{ section.settings.heading | escape }}</h3>
+    {%- endif -%}
+    {%- if section.settings.text != blank -%}
+      <p class="back-in-stock__text">{{ section.settings.text | escape }}</p>
+    {%- endif -%}
+
+    {%- form 'contact', class: 'back-in-stock__form' -%}
+      {%- if form.posted_successfully? -%}
+        <p class="back-in-stock__success" role="status">
+          {{ section.settings.success_message | escape }}
+        </p>
+      {%- else -%}
+        {%- if form.errors -%}
+          <p class="back-in-stock__error" role="alert">
+            {{ form.errors | default_errors }}
+          </p>
+        {%- endif -%}
+
+        <input
+          type="hidden"
+          name="contact[body]"
+          value="Back in stock request: {{ product.title | escape }} ({{ current_variant.title | escape }}) — {{ shop.url }}{{ product.url }}"
+        >
+        <input type="hidden" name="contact[tags]" value="back-in-stock">
+
+        <label class="visually-hidden" for="BackInStockEmail-{{ section.id }}">
+          {{ 'newsletter.label' | t }}
+        </label>
+        <input
+          id="BackInStockEmail-{{ section.id }}"
+          class="back-in-stock__input"
+          type="email"
+          name="contact[email]"
+          autocomplete="email"
+          autocorrect="off"
+          autocapitalize="off"
+          placeholder="{{ section.settings.placeholder | escape }}"
+          required
+        >
+        <button type="submit" class="back-in-stock__button button button--primary">
+          {{ section.settings.button_label | escape }}
+        </button>
+      {%- endif -%}
+    {%- endform -%}
+  </div>
+
+  <style>
+    .back-in-stock {
+      padding: 1.6rem;
+      border: 1px solid rgba(var(--color-foreground), 0.12);
+      border-radius: 0.8rem;
+      background: rgb(var(--color-background));
+    }
+    .back-in-stock__heading { margin: 0 0 0.6rem; }
+    .back-in-stock__text { margin: 0 0 1.2rem; opacity: 0.85; }
+    .back-in-stock__form { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+    .back-in-stock__input {
+      flex: 1 1 22rem;
+      padding: 1rem 1.2rem;
+      border: 1px solid rgba(var(--color-foreground), 0.25);
+      border-radius: 0.6rem;
+      background: transparent;
+      color: inherit;
+    }
+    .back-in-stock__success { margin: 0; font-weight: 600; }
+    .back-in-stock__error { margin: 0 0 1rem; width: 100%; }
+    @media screen and (max-width: 749px) {
+      .back-in-stock__button { width: 100%; }
+    }
+  </style>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Back in stock notify",
+  "tag": "section",
+  "class": "section-back-in-stock",
+  "settings": [
+    {
+      "type": "product",
+      "id": "product",
+      "label": "Product",
+      "info": "Leave empty on a product template to use the current product."
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Sold out? Get notified"
+    },
+    {
+      "type": "textarea",
+      "id": "text",
+      "label": "Text",
+      "default": "Leave your email and we will let you know when this item is back in stock."
+    },
+    {
+      "type": "text",
+      "id": "placeholder",
+      "label": "Email placeholder",
+      "default": "Email address"
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button label",
+      "default": "Notify me"
+    },
+    {
+      "type": "text",
+      "id": "success_message",
+      "label": "Success message",
+      "default": "Thanks — we will email you when it is back."
+    },
+    {
+      "type": "checkbox",
+      "id": "always_show",
+      "label": "Always show (even when in stock)",
+      "default": false
+    },
+    {
+      "type": "color_scheme",
+      "id": "color_scheme",
+      "label": "Color scheme",
+      "default": "scheme-1"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Back in stock notify"
+    }
+  ],
+  "enabled_on": {
+    "templates": ["product"]
+  }
+}
+{% endschema %}

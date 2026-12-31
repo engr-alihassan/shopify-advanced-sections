@@ -154,3 +154,10 @@ Searchable FAQ with questions as theme-editor blocks and rich-text answers. Opti
 ## 14. Free shipping bar — `sections/free-shipping-bar.liquid`
 
 A standalone free-shipping progress bar you can drop on the cart page, a drawer host page or an announcement area. It shows how close the cart total is to your free-shipping threshold, how much is left to spend, and a success message once the threshold is reached. Threshold (default 75, in your store currency), empty-cart, progress and success messages — the progress message uses `[amount]` for the remaining amount — plus background, text, track and fill colours are theme-editor settings. The bar is server-rendered from the real cart first, then re-reads `/cart.js` whenever the cart changes (`cart:updated` / `cart:refresh` events), so it updates without a page reload and never drifts from the real cart total. The track is a proper `progressbar` with `aria-valuenow`, and the message is announced politely to screen readers.
+
+
+## 15. Back in stock notify — `sections/back-in-stock-notify.liquid`
+
+An email capture form shown when the selected variant is sold out, so shoppers can ask to be notified instead of leaving. It uses Shopify's built-in contact form — no app needed — and includes the product and variant in the message body, so each request arrives with exactly what the shopper wants. Enabled on product templates.
+
+Settings: product, heading, text, email placeholder, button label, success message, always show (show even when in stock), and color scheme are theme-editor settings.

@@ -161,3 +161,8 @@ A standalone free-shipping progress bar you can drop on the cart page, a drawer 
 An email capture form shown when the selected variant is sold out, so shoppers can ask to be notified instead of leaving. It uses Shopify's built-in contact form — no app needed — and includes the product and variant in the message body, so each request arrives with exactly what the shopper wants. Enabled on product templates.
 
 Settings: product, heading, text, email placeholder, button label, success message, always show (show even when in stock), and color scheme are theme-editor settings.
+
+
+## 16. Recently viewed products — `sections/recently-viewed-products.liquid`
+
+A lightweight recently-viewed row for product, homepage and collection templates. It records viewed products in the visitor's own browser (localStorage), excludes the product currently being viewed, and renders the rest as cards with image, title and price. Heading, maximum products to show, and top/bottom padding are theme-editor settings. The section stays hidden until there is history to show, so first-time visitors never see an empty block.

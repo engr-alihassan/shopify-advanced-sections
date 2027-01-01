@@ -1,0 +1,210 @@
+{{ 'component-recently-viewed.css' | asset_url | stylesheet_tag }}
+
+{%- liquid
+  assign heading = section.settings.heading
+  assign max_products = section.settings.max_products
+-%}
+
+<recently-viewed
+  class="recently-viewed page-width section-{{ section.id }}-padding"
+  data-section-id="{{ section.id }}"
+  data-max-products="{{ max_products }}"
+  data-current-product-id="{{ product.id }}"
+  hidden
+>
+  {%- if heading != blank -%}
+    <h2 class="recently-viewed__heading title">{{ heading | escape }}</h2>
+  {%- endif -%}
+  <ul class="recently-viewed__grid grid grid--2-col grid--4-col-desktop" role="list"></ul>
+</recently-viewed>
+
+<script>
+  if (!customElements.get('recently-viewed')) {
+    customElements.define(
+      'recently-viewed',
+      class RecentlyViewed extends HTMLElement {
+        connectedCallback() {
+          this.storageKey = 'recently-viewed-products';
+          this.maxProducts = parseInt(this.dataset.maxProducts, 10) || 4;
+          this.currentId = this.dataset.currentProductId || '';
+          this.recordCurrentProduct();
+          this.render();
+        }
+
+        readHistory() {
+          try {
+            const stored = JSON.parse(window.localStorage.getItem(this.storageKey) || '[]');
+            return Array.isArray(stored) ? stored.filter((item) => item && item.handle) : [];
+          } catch (error) {
+            return [];
+          }
+        }
+
+        recordCurrentProduct() {
+          {% if product %}
+            const entry = {
+              id: {{ product.id | json }},
+              handle: {{ product.handle | json }},
+              title: {{ product.title | json }},
+              url: {{ product.url | json }},
+              image: {{ product.featured_image | image_url: width: 600 | json }},
+              price: {{ product.price | money | json }}
+            };
+            const history = this.readHistory().filter((item) => item.id !== entry.id);
+            history.unshift(entry);
+            try {
+              window.localStorage.setItem(
+                this.storageKey,
+                JSON.stringify(history.slice(0, Math.max(this.maxProducts + 1, 12)))
+              );
+            } catch (error) {
+              /* Storage can be unavailable in private browsing; the section still renders. */
+            }
+          {% endif %}
+        }
+
+        render() {
+          const grid = this.querySelector('.recently-viewed__grid');
+          const items = this.readHistory()
+            .filter((item) => String(item.id) !== this.currentId)
+            .slice(0, this.maxProducts);
+
+          if (!grid || items.length === 0) return;
+
+          items.forEach((item) => {
+            const li = document.createElement('li');
+            li.className = 'grid__item';
+
+            const link = document.createElement('a');
+            link.href = item.url || `/products/${item.handle}`;
+            link.className = 'recently-viewed__card';
+
+            if (item.image) {
+              const img = document.createElement('img');
+              img.src = item.image;
+              img.alt = item.title || '';
+              img.loading = 'lazy';
+              img.width = 600;
+              img.height = 600;
+              link.appendChild(img);
+            }
+
+            const title = document.createElement('span');
+            title.className = 'recently-viewed__title';
+            title.textContent = item.title || '';
+            link.appendChild(title);
+
+            if (item.price) {
+              const price = document.createElement('span');
+              price.className = 'recently-viewed__price';
+              price.textContent = item.price;
+              link.appendChild(price);
+            }
+
+            li.appendChild(link);
+            grid.appendChild(li);
+          });
+
+          this.hidden = false;
+        }
+      }
+    );
+  }
+</script>
+
+<style>
+  .section-{{ section.id }}-padding {
+    padding-top: {{ section.settings.padding_top | times: 0.75 | round: 0 }}px;
+    padding-bottom: {{ section.settings.padding_bottom | times: 0.75 | round: 0 }}px;
+  }
+
+  .recently-viewed__heading {
+    margin: 0 0 2rem;
+  }
+
+  .recently-viewed__grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .recently-viewed__card {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .recently-viewed__card img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+  }
+
+  .recently-viewed__title,
+  .recently-viewed__price {
+    display: block;
+    margin-top: 0.6rem;
+  }
+
+  @media screen and (min-width: 750px) {
+    .section-{{ section.id }}-padding {
+      padding-top: {{ section.settings.padding_top }}px;
+      padding-bottom: {{ section.settings.padding_bottom }}px;
+    }
+  }
+</style>
+
+{% schema %}
+{
+  "name": "Recently viewed",
+  "tag": "section",
+  "class": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Recently viewed"
+    },
+    {
+      "type": "range",
+      "id": "max_products",
+      "label": "Maximum products to show",
+      "min": 2,
+      "max": 8,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Padding top",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 36
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Padding bottom",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 36
+    }
+  ],
+  "presets": [
+    {
+      "name": "Recently viewed"
+    }
+  ],
+  "enabled_on": {
+    "templates": ["product", "index", "collection", "cart", "page"]
+  }
+}
+{% endschema %}
